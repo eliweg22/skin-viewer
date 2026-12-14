@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Skin-Viewer | EliWeg22</title>
+  <link rel="icon" type="image/png" href="bar.png" />
+  <style>
+    :root {
+      --bg-main: #0b0d12;
+      --bg-card: #141720;
+      --bg-card-hover: #1b1f2b;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --text-main: #f3f4f6;
+      --text-muted: #9ca3af;
+      --accent: #6366f1;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --err: #f87171;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .topbar {
+      width: 100%; padding: 16px 24px;
+      border-bottom: 1px solid var(--border-subtle);
+      background: rgba(11, 13, 18, 0.85);
+      backdrop-filter: blur(12px);
+      position: sticky; top: 0; z-index: 100;
+      display: flex; align-items: center; justify-content: flex-start;
+    }
+    .nav-left { display: flex; align-items: center; gap: 12px; }
+    .home-btn {
+      width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center;
+      background-color: var(--bg-card); color: var(--text-main); text-decoration: none;
+      border-radius: 10px; border: 1px solid var(--border-subtle);
+      transition: background-color .2s ease, border-color .2s ease, transform .15s ease; flex-shrink: 0;
+    }
+    .home-btn:hover { background-color: var(--bg-card-hover); border-color: var(--accent); transform: translateY(-1px); }
+    .home-btn svg { width: 20px; height: 20px; stroke: var(--accent); }
+    .site-logo {
+      width: 40px; height: 40px; border-radius: 10px; object-fit: contain;
+      background-color: var(--bg-card); border: 1px solid var(--border-subtle); padding: 4px; flex-shrink: 0;
+    }
+
+    .content-container { width: 100%; max-width: 1040px; margin: 0 auto; padding: 36px 20px; flex: 1; }
+    h1 { font-size: 26px; margin-bottom: 6px; }
+    .lead { color: var(--text-muted); font-size: 15px; margin-bottom: 24px; max-width: 70ch; line-height: 1.5; }
+    .layout { display: grid; grid-template-columns: 1fr 380px; gap: 20px; align-items: start; }
+    @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+    .card { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 14px; padding: 18px; }
+    .card + .card { margin-top: 20px; }
+    h2 { font-size: 16px; margin-bottom: 12px; }
+    .hint { color: var(--text-muted); font-size: 13px; line-height: 1.45; }
+
+    input, select {
+      width: 100%; background: var(--bg-main); color: var(--text-main);
+      border: 1px solid var(--border-subtle); border-radius: 9px; padding: 9px 11px; font-size: 14px; font-family: inherit;
+    }
+    input:focus, select:focus, button:focus-visible, .stage:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    label { display: block; font-size: 13px; color: var(--text-muted); margin-bottom: 5px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+    .btn {
+      background: var(--bg-main); color: var(--text-main); border: 1px solid var(--border-subtle);
+      border-radius: 9px; padding: 9px 14px; font-size: 14px; cursor: pointer; font-family: inherit; white-space: nowrap;
+    }
+    .btn:hover { border-color: var(--accent); background: var(--bg-card-hover); }
+    .btn.primary { background: var(--accent); border-color: var(--accent); font-weight: 600; }
+    .btn.primary:hover { filter: brightness(1.1); }
+    .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .search { display: flex; gap: 8px; }
+    .msg { font-size: 13px; margin-top: 8px; min-height: 18px; color: var(--text-muted); }
+    .msg.err { color: var(--err); } .msg.ok { color: var(--ok); }
+
+    /* 3D-Bühne */
+    .stage {
+      position: relative; height: 420px; perspective: 1000px; overflow: hidden; cursor: grab; touch-action: none;
+      background: radial-gradient(ellipse at 50% 85%, rgba(99, 102, 241, .16), transparent 62%);
+      border-radius: 10px;
+    }
+    .stage:active { cursor: grabbing; }
+    .scene { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d; }
+    .pt, .box, .jt { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-style: preserve-3d; }
+    .face { position: absolute; left: 50%; top: 50%; backface-visibility: hidden; image-rendering: pixelated; background-size: 100% 100%; }
+    .scene.noov .ov { display: none; }
+    .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--text-muted); font-size: 14px; text-align: center; padding: 20px; pointer-events: none; }
+    .toggles { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 12px; font-size: 14px; }
+    .toggles label { display: flex; align-items: center; gap: 7px; color: var(--text-main); margin: 0; cursor: pointer; }
+    .toggles input { width: auto; accent-color: var(--accent); }
+
+    .avatar { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+    canvas#head2d { width: 64px; height: 64px; image-rendering: pixelated; border-radius: 8px; border: 1px solid var(--border-subtle); background: var(--bg-main); }
+    .avatar strong { display: block; font-size: 17px; }
+    pre {
+      background: var(--bg-main); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 14px; font-size: 13px; line-height: 1.5;
+      white-space: pre-wrap; word-break: break-all; color: #86efac; margin-top: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    @media (prefers-reduced-motion: reduce) { .btn, .home-btn { transition: none; } }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="nav-left">
+      <a href="https://eliweg22.github.io/" class="home-btn" title="Startseite" aria-label="Startseite">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V9.5z"></path>
+        </svg>
+      </a>
+      <img src="logo.png" alt="Logo" class="site-logo" onerror="this.style.visibility='hidden'" />
+    </div>
+  </header>
+
+  <main class="content-container">
+    <h1>Skin-Viewer</h1>
+    <p class="lead">Spielernamen eingeben, den Skin in 3D drehen und den <code>/give</code>-Befehl für den Spielerkopf kopieren.</p>
+
+    <div class="layout">
+      <section class="card">
+        <div class="stage" id="stage" tabindex="0" aria-label="3D-Skin. Mit Maus oder Finger ziehen zum Drehen.">
+          <div class="scene" id="scene"></div>
+          <div class="empty" id="empty">Gib einen Spielernamen ein, um den Skin zu laden.</div>
+        </div>
+        <div class="toggles">
+          <label><input type="checkbox" id="tRot" checked /> Drehen</label>
+          <label><input type="checkbox" id="tWalk" /> Laufen</label>
+          <label><input type="checkbox" id="tOv" checked /> Zweite Skin-Ebene</label>
+        </div>
+      </section>
+
+      <div>
+        <section class="card">
+          <h2>Spieler laden</h2>
+          <div class="search">
+            <input id="name" placeholder="Spielername, z. B. Notch" maxlength="16" autocomplete="off" aria-label="Spielername" />
+            <button class="btn primary" id="load">Laden</button>
+          </div>
+          <div class="btns">
+            <button class="btn" id="upBtn">Skin-Datei hochladen</button>
+            <a class="btn" id="dlSkin" style="display:none;text-decoration:none" download="skin.png">Skin speichern</a>
+            <input type="file" id="file" accept="image/png" hidden />
+          </div>
+          <div class="row" style="margin:12px 0 0">
+            <div style="grid-column:1/-1"><label for="model">Armform</label>
+              <select id="model"><option value="auto">Automatisch erkennen</option><option value="classic">Klassisch (Steve, 4 px)</option><option value="slim">Schmal (Alex, 3 px)</option></select></div>
+          </div>
+          <p class="msg" id="msg" role="status"></p>
+        </section>
+
+        <section class="card">
+          <div class="avatar">
+            <canvas id="head2d" width="8" height="8"></canvas>
+            <div><strong id="pname">–</strong><span class="hint" id="pinfo">Noch kein Skin geladen</span></div>
+          </div>
+          <h2>Kopf-Befehl</h2>
+          <div class="row">
+            <div><label for="ver">Minecraft-Version</label>
+              <select id="ver">
+                <option value="new">1.21.5 und neuer (26.x)</option>
+                <option value="mid">1.20.5 – 1.21.4</option>
+                <option value="old">1.20.4 und älter</option>
+              </select></div>
+            <div><label for="tgt">Empfänger</label>
+              <select id="tgt"><option>@p</option><option>@s</option><option>@a</option><option>@r</option></select></div>
+          </div>
+          <div class="row">
+            <div><label for="cnt">Anzahl</label><input id="cnt" type="number" min="1" max="64" value="1" /></div>
+            <div><label for="cname">Item-Name (optional)</label><input id="cname" placeholder="z. B. Kopf von Notch" /></div>
+          </div>
+          <pre id="cmd">/give @p minecraft:player_head[profile="Name"]</pre>
+          <div class="btns"><button class="btn primary" id="copy">Befehl kopieren</button></div>
+          <p class="msg" id="cmsg" role="status"></p>
+        </section>
+      </div>
+    </div>
+  </main>
+
+<script>
+const $ = s => document.querySelector(s);
+const S = 9; // Pixel pro Skin-Pixel
+let img = null, k = 1, current = '', rafOn = false;
+let yaw = -30, pitch = -12, t = 0, limbs = {};
+
+/* ---------- 3D-Modell ---------- */
+function crop(x, y, w, h, flip) {
+  const c = document.createElement('canvas'); c.width = w * k; c.height = h * k;
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  if (flip) { g.translate(c.width, 0); g.scale(-1, 1); }
+  g.drawImage(img, x * k, y * k, w * k, h * k, 0, 0, w * k, h * k);
+  return c.toDataURL();
+}
+
+// u,v = Textur-Ursprung; w,h,d = Größe in Skin-Pixeln; inf = Aufblähung; flip = gespiegelt (alte 64x32-Skins)
+function box(u, v, w, h, d, inf, flip, cls) {
+  const el = document.createElement('div'); el.className = 'box ' + (cls || '');
+  const W = (w + inf * 2) * S, H = (h + inf * 2) * S, D = (d + inf * 2) * S;
+  const rect = {
+    f: [u + d, v + d, w, h], b: [u + 2 * d + w, v + d, w, h],
+    r: [u, v + d, d, h], l: [u + d + w, v + d, d, h],
+    t: [u + d, v, w, d], m: [u + d + w, v, w, d]
+  };
+  const faces = {
+    f: [W, H, `translateZ(${D / 2}px)`],
+    b: [W, H, `rotateY(180deg) translateZ(${D / 2}px)`],
+    r: [D, H, `rotateY(-90deg) translateZ(${W / 2}px)`],
+    l: [D, H, `rotateY(90deg) translateZ(${W / 2}px)`],
+    t: [W, D, `rotateX(90deg) translateZ(${H / 2}px)`],
+    m: [W, D, `rotateX(-90deg) translateZ(${H / 2}px)`]
+  };
+  const swap = { r: 'l', l: 'r' };
+  for (const f in faces) {
+    const src = flip ? (swap[f] || f) : f, [x, y, rw, rh] = rect[src];
+    const [fw, fh, tr] = faces[f], d2 = document.createElement('div');
+    d2.className = 'face';
+    d2.style.cssText = `width:${fw}px;height:${fh}px;margin:${-fh / 2}px 0 0 ${-fw / 2}px;transform:${tr};background-image:url(${crop(x, y, rw, rh, flip)})`;
+    el.appendChild(d2);
+  }
+  return el;
+}
+
+// Bauteil: Basis + Overlay, am Gelenk drehbar
+function part(x, jointY, h, layers, name) {
+  const jt = document.createElement('div'); jt.className = 'jt';
+  jt.style.transform = `translate3d(${x * S}px,${jointY * S}px,0)`;
+  const inner = document.createElement('div'); inner.className = 'pt';
+  inner.style.transform = `translateY(${h * S / 2}px)`;
+  layers.forEach(l => inner.appendChild(l));
+  jt.appendChild(inner);
+  if (name) limbs[name] = jt;
+  return jt;
+}
+
+function buildModel(slim) {
+  const scene = $('#scene'); scene.innerHTML = ''; limbs = {};
+  const legacy = img.height < img.width; // 64x32
+  const aw = slim ? 3 : 4, add = (el) => scene.appendChild(el);
+  // Kopf (+ Hut)
+  add(part(0, -16, 8, [box(0, 0, 8, 8, 8, 0, false), box(32, 0, 8, 8, 8, 0.5, false, 'ov')]));
+  // Körper
+  add(part(0, -8, 12, legacy ? [box(16, 16, 8, 12, 4, 0, false)] : [box(16, 16, 8, 12, 4, 0, false), box(16, 32, 8, 12, 4, 0.25, false, 'ov')]));
+  // Arme (Gelenk an der Schulter)
+  const rA = [box(40, 16, aw, 12, 4, 0, false)], lA = legacy ? [box(40, 16, aw, 12, 4, 0, true)] : [box(32, 48, aw, 12, 4, 0, false)];
+  if (!legacy) { rA.push(box(40, 32, aw, 12, 4, 0.25, false, 'ov')); lA.push(box(48, 48, aw, 12, 4, 0.25, false, 'ov')); }
+  add(part(-(4 + aw / 2), -8, 12, rA, 'rA'));
+  add(part(4 + aw / 2, -8, 12, lA, 'lA'));
+  // Beine (Gelenk an der Hüfte)
+  const rL = [box(0, 16, 4, 12, 4, 0, false)], lL = legacy ? [box(0, 16, 4, 12, 4, 0, true)] : [box(16, 48, 4, 12, 4, 0, false)];
+  if (!legacy) { rL.push(box(0, 32, 4, 12, 4, 0.25, false, 'ov')); lL.push(box(0, 48, 4, 12, 4, 0.25, false, 'ov')); }
+  add(part(-2, 4, 12, rL, 'rL'));
+  add(part(2, 4, 12, lL, 'lL'));
+  applyOv();
+}
+
+function isSlim() {
+  const m = $('#model').value; if (m !== 'auto') return m === 'slim';
+  const c = document.createElement('canvas'); c.width = c.height = 1;
+  const g = c.getContext('2d'); g.drawImage(img, Math.round(54.5 * k), Math.round(20.5 * k), 1, 1, 0, 0, 1, 1);
+  return img.height >= img.width && g.getImageData(0, 0, 1, 1).data[3] === 0;
+}
+
+/* ---------- Animation & Steuerung ---------- */
+function frame() {
+  if ($('#tRot').checked && !dragging) yaw += 0.6;
+  const walk = $('#tWalk').checked, a = walk ? Math.sin((t += 0.06) * 3) * 32 : 0;
+  if (!walk) t = 0;
+  if (limbs.rA) {
+    limbs.rA.style.transform = limbs.rA.style.transform.replace(/ rotateX\([^)]*\)/, '') + ` rotateX(${a}deg)`;
+    limbs.lA.style.transform = limbs.lA.style.transform.replace(/ rotateX\([^)]*\)/, '') + ` rotateX(${-a}deg)`;
+    limbs.rL.style.transform = limbs.rL.style.transform.replace(/ rotateX\([^)]*\)/, '') + ` rotateX(${-a}deg)`;
+    limbs.lL.style.transform = limbs.lL.style.transform.replace(/ rotateX\([^)]*\)/, '') + ` rotateX(${a}deg)`;
+  }
+  $('#scene').style.transform = `rotateX(${pitch}deg) rotateY(${yaw}deg)`;
+  requestAnimationFrame(frame);
+}
+let dragging = false, lx = 0, ly = 0;
+const stage = $('#stage');
+stage.addEventListener('pointerdown', e => { dragging = true; lx = e.clientX; ly = e.clientY; stage.setPointerCapture(e.pointerId); });
+stage.addEventListener('pointermove', e => { if (!dragging) return; yaw += (e.clientX - lx) * 0.6; pitch = Math.max(-80, Math.min(80, pitch - (e.clientY - ly) * 0.4)); lx = e.clientX; ly = e.clientY; });
+stage.addEventListener('pointerup', () => dragging = false);
+stage.addEventListener('pointercancel', () => dragging = false);
+stage.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') yaw -= 12; if (e.key === 'ArrowRight') yaw += 12; });
+const applyOv = () => $('#scene').classList.toggle('noov', !$('#tOv').checked);
+$('#tOv').addEventListener('change', applyOv);
+$('#model').addEventListener('change', () => img && show());
+
+/* ---------- Skin laden ---------- */
+function setMsg(t, c) { const m = $('#msg'); m.textContent = t; m.className = 'msg ' + (c || ''); }
+
+function tryLoad(url) {
+  return new Promise((res, rej) => {
+    const i = new Image(); i.crossOrigin = 'anonymous';
+    i.onload = () => res(i); i.onerror = () => rej(); i.src = url;
+  });
+}
+
+function show() {
+  k = Math.max(1, Math.round(img.width / 64));
+  const slim = isSlim();
+  buildModel(slim);
+  $('#empty').style.display = 'none';
+  $('#pinfo').textContent = (slim ? 'Schmale Arme' : 'Klassische Arme') + (img.height < img.width ? ' · altes Skin-Format' : '');
+  // 2D-Kopf
+  const c = $('#head2d'), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, 8, 8);
+  g.drawImage(img, 8 * k, 8 * k, 8 * k, 8 * k, 0, 0, 8, 8); g.drawImage(img, 40 * k, 8 * k, 8 * k, 8 * k, 0, 0, 8, 8);
+  makeCmd();
+  if (!rafOn) { rafOn = true; frame(); }
+}
+
+async function loadName() {
+  const n = $('#name').value.trim();
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(n)) return setMsg('Java-Namen haben 3–16 Zeichen: Buchstaben, Zahlen und _.', 'err');
+  setMsg('Lade Skin …');
+  const urls = [`https://mc-heads.net/skin/${n}`, `https://minotar.net/skin/${n}`];
+  for (const u of urls) {
+    try {
+      img = await tryLoad(u); current = n; $('#pname').textContent = n;
+      const dl = $('#dlSkin'); dl.href = u; dl.style.display = ''; dl.download = n + '.png';
+      show(); return setMsg('Skin geladen.', 'ok');
+    } catch { /* nächste Quelle */ }
+  }
+  setMsg('Skin nicht gefunden oder Dienst nicht erreichbar. Prüfe den Namen oder lade die Skin-Datei hoch.', 'err');
+}
+$('#load').onclick = loadName;
+$('#name').addEventListener('keydown', e => { if (e.key === 'Enter') loadName(); });
+$('#upBtn').onclick = () => $('#file').click();
+$('#file').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const url = URL.createObjectURL(f);
+  try {
+    img = await tryLoad(url);
+    if (img.width % 64 || (img.height !== img.width && img.height * 2 !== img.width)) return setMsg('Das ist kein gültiger Skin (64×64 oder 64×32).', 'err');
+    current = $('#name').value.trim() || f.name.replace(/\.png$/i, ''); $('#pname').textContent = current;
+    $('#dlSkin').style.display = 'none'; show(); setMsg('Eigener Skin geladen. Der Kopf-Befehl nutzt den Spielernamen im Feld oben.', 'ok');
+  } catch { setMsg('Datei konnte nicht gelesen werden.', 'err'); }
+});
+
+/* ---------- Kopf-Befehl ---------- */
+function makeCmd() {
+  const n = ($('#name').value.trim() || current || 'Name'), ver = $('#ver').value, tgt = $('#tgt').value;
+  const cnt = Math.max(1, Math.min(64, parseInt($('#cnt').value) || 1)), cn = $('#cname').value.trim();
+  const q = s => s.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  let item;
+  if (ver === 'new') item = `minecraft:player_head[profile="${n}"${cn ? `,custom_name={text:"${q(cn)}",italic:false}` : ''}]`;
+  else if (ver === 'mid') item = `minecraft:player_head[profile={name:"${n}"}${cn ? `,custom_name='{"text":"${q(cn).replace(/'/g, "\\'")}","italic":false}'` : ''}]`;
+  else item = `minecraft:player_head{SkullOwner:"${n}"${cn ? `,display:{Name:'{"text":"${q(cn).replace(/'/g, "\\'")}","italic":false}'}` : ''}}`;
+  $('#cmd').textContent = `/give ${tgt} ${item}${cnt > 1 ? ' ' + cnt : ''}`;
+}
+['#ver', '#tgt', '#cnt', '#cname', '#name'].forEach(s => $(s).addEventListener('input', makeCmd));
+$('#copy').onclick = async () => {
+  const m = $('#cmsg');
+  try { await navigator.clipboard.writeText($('#cmd').textContent); m.textContent = 'Befehl kopiert.'; m.className = 'msg ok'; }
+  catch { m.textContent = 'Kopieren nicht möglich – bitte den Befehl manuell markieren.'; m.className = 'msg err'; }
+  setTimeout(() => m.textContent = '', 2500);
+};
+makeCmd();
+</script>
+</body>
+</html>
